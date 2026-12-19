@@ -46,8 +46,21 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true, app: "Syntoo NEPSE Bot", time: new Date().toISOString() });
     if (url.pathname === "/" || url.pathname === "/index.html") return new Response(SITE_HTML, { headers: { "content-type": "text/html; charset=UTF-8", "cache-control": "public, max-age=300" } });
-    if (url.pathname === "/api/market") {
-      try { return json(await getJson(API + "/latest.json")); } catch (err) { return json({ error: safeError(err) }, 502); }
+    if (url.pathname === "/api/market" || url.pathname === "/api/dashboard") {
+      try { return json(await getDashboardPayload()); } catch (err) { return json({ error: safeError(err) }, 502); }
+    }
+    if (url.pathname === "/api/sectors") {
+      try { return json(await getYonepse("other/sector_codes.json")); } catch (err) { return json({ error: safeError(err) }, 502); }
+    }
+    if (url.pathname === "/api/notices") {
+      try {
+        const [notices, disclosures, messages] = await Promise.all([
+          getYonepse("notify/notices.json").catch(() => null),
+          getYonepse("notify/disclosures.json").catch(() => null),
+          getYonepse("notify/exchange_messages.json").catch(() => null)
+        ]);
+        return json({ notices, disclosures, messages });
+      } catch (err) { return json({ error: safeError(err) }, 502); }
     }
     if (url.pathname === "/api/stock") {
       const symbol = (url.searchParams.get("symbol") || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0,15);
@@ -123,23 +136,72 @@ async function handleMessage(message, env) {
 
 
 
+async function getYonepse(path, ttl=300) {
+  return getCachedJson(YONEPSE + "/" + path, ttl);
+}
+async function getDashboardPayload() {
+  const paths = ["nepse_data.json","market/indices.json","market/sector_indices.json","market/top_stocks.json","market/summary.json","market/status.json","other/sector_codes.json","ipo/upcoming.json","dividend/history.json"];
+  const values = await Promise.all(paths.map(p => getYonepse(p, p==="nepse_data.json"?60:300).catch(() => null)));
+  const result = {};
+  paths.forEach((p,i) => result[p.replaceAll("/","_").replace(".json","")] = values[i]);
+  result.generated_at = new Date().toISOString();
+  return result;
+}
+function findRows(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== "object") return [];
+  if (Array.isArray(payload.data)) return payload.data;
+  if (Array.isArray(payload.companies)) return payload.companies;
+  if (Array.isArray(payload.results)) return payload.results;
+  return [];
+}
+function findCompany(payload, symbol) {
+  const rows=findRows(payload);
+  const direct=payload && !Array.isArray(payload) ? payload[symbol] : null;
+  if(direct && typeof direct==="object") return direct;
+  return rows.find(x=>String(x.symbol||x.Symbol||"").toUpperCase()===symbol) || null;
+}
 async function getStockPayload(symbol) {
-  const [latest, history, alternate, financials, profiles] = await Promise.all([
+  const [latest, history, alternate, financials, profiles, dividends, notices, supply] = await Promise.all([
     getJson(API + "/latest.json").catch(() => null),
     getJson(API + "/prices/" + encodeURIComponent(symbol) + ".json").catch(() => null),
-    getJson(YONEPSE + "/nepse_data.json").catch(() => null),
-    getCachedJson(YONEPSE + "/company/financials.json", 900).catch(() => null),
-    getCachedJson(YONEPSE + "/company/profiles.json", 3600).catch(() => null)
+    getYonepse("nepse_data.json",60).catch(() => null),
+    getYonepse("company/financials.json",900).catch(() => null),
+    getYonepse("company/profiles.json",3600).catch(() => null),
+    getYonepse("dividend/history.json",900).catch(() => null),
+    getYonepse("notify/disclosures.json",300).catch(() => null),
+    getYonepse("market/supply_demand.json",60).catch(() => null)
   ]);
   const quote = mergeQuotes(mergeQuotes(mergeQuotes(extractQuote(latest, symbol), extractYonepseQuote(alternate, symbol)), extractYonepseFinancial(financials, symbol)), extractYonepseProfile(profiles, symbol));
   const bars = extractBars(history);
-  if (!quote && !bars.length) return { ok:false, error:"Symbol not found or data unavailable: " + symbol };
+  const profile = findCompany(profiles,symbol);
+  const financialRecord = findCompany(financials,symbol);
+  const financialReports = Array.isArray(financialRecord?.reports) ? [...financialRecord.reports].sort((a,b)=>String(b.submitted_date||b.fy||"").localeCompare(String(a.submitted_date||a.fy||""))).slice(0,12) : [];
+  const dividendRows = findRows(dividends).filter(x=>String(x.symbol||"").toUpperCase()===symbol).slice(0,30);
+  const disclosureRows = findRows(notices).filter(x=>String(x.symbol||"").toUpperCase()===symbol).slice(0,20);
+  const supplyRow = findRows(supply).find(x=>String(x.symbol||"").toUpperCase()===symbol) || (supply && !Array.isArray(supply) ? supply[symbol] : null);
+  if (!quote && !bars.length && !profile && !financialReports.length) return { ok:false, error:"Symbol not found or data unavailable: " + symbol };
   const closes = bars.map(x => x.close);
-  const macd = calcMACD(closes);
-  const st = calcSuperTrend(bars,10,3);
-  const range = calc52WeekRange(bars);
-  return { ok:true, symbol, quote: quote || {}, historyRows:bars.length, weekHigh:pick(quote,["fifty_two_week_high","week_52_high","high52","high_52_week"]) ?? range?.high ?? null, weekLow:pick(quote,["fifty_two_week_low","week_52_low","low52","low_52_week"]) ?? range?.low ?? null, weekCalculated:!!range, indicators:{ rsi:calcRSI(closes,14), ema20:calcEMA(closes,20), ema50:calcEMA(closes,50), macd:macd?.value ?? null, atr:calcATR(bars,14), adx:calcADX(bars,14), supertrend:st?.value ?? null } };
+  const macd = calcMACD(closes), st = calcSuperTrend(bars,10,3), bb=calcBB(closes,20,2), range=calc52WeekRange(bars);
+  const latestReport=financialReports[0]||{};
+  return {
+    ok:true,symbol,quote:quote||{},profile:profile||null,financialReports,dividends:dividendRows,disclosures:disclosureRows,supplyDemand:supplyRow||null,
+    history:bars.slice(-260),historyRows:bars.length,
+    weekHigh:pick(quote,["fifty_two_week_high","week_52_high","high52","high_52_week"])??range?.high??null,
+    weekLow:pick(quote,["fifty_two_week_low","week_52_low","low52","low_52_week"])??range?.low??null,
+    weekCalculated:!!range,
+    indicators:{
+      rsi:calcRSI(closes,14),ema9:calcEMA(closes,9),ema20:calcEMA(closes,20),ema50:calcEMA(closes,50),ema200:calcEMA(closes,200),
+      sma20:calcSMA(closes,20),sma50:calcSMA(closes,50),sma100:calcSMA(closes,100),sma200:calcSMA(closes,200),
+      macd:macd?.value??null,macdSignal:macd?.signal??null,bbLower:bb?.lower??null,bbMiddle:bb?.middle??null,bbUpper:bb?.upper??null,
+      atr:calcATR(bars,14),adx:calcADX(bars,14),supertrend:st?.value??null,supertrendTrend:st?.trend??null,obv:calcOBV(bars),
+      support:bars.length?Math.min(...bars.slice(-20).map(x=>x.low).filter(Number.isFinite)):null,
+      resistance:bars.length?Math.max(...bars.slice(-20).map(x=>x.high).filter(Number.isFinite)):null
+    },
+    financialSummary:{eps:latestReport.eps??null,pe:latestReport.pe??null,book_value:latestReport.net_worth_per_share??null,paid_up_capital:latestReport.paid_up_capital??null,profit:latestReport.profit??null,financial_period:latestReport.fy_nepali||latestReport.fy||latestReport.quarter||null}
+  };
 }
+function calcSMA(values,period){if(values.length<period)return null;const a=values.slice(-period);return a.reduce((x,y)=>x+y,0)/period;}
 
 async function trackUsage(message, command, args, env) {
   if (!env.DB || !message.from?.id) return;
