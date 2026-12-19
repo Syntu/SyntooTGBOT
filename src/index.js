@@ -39,12 +39,13 @@ async function handleMessage(message, env) {
     if (command === "/stock") {
       const symbol = (args[0] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
       if (!symbol) return send(env, chatId, "कृपया symbol दिनुहोस्। उदाहरण: /stock AKPL");
-      const [latest, history, alternate] = await Promise.all([
+      const [latest, history, alternate, financials] = await Promise.all([
         getJson(API + "/latest.json").catch(() => null),
         getJson(API + "/prices/" + encodeURIComponent(symbol) + ".json").catch(() => null),
-        getJson(YONEPSE + "/nepse_data.json").catch(() => null)
+        getJson(YONEPSE + "/nepse_data.json").catch(() => null),
+        getCachedJson(YONEPSE + "/company/financials.json", 900).catch(() => null)
       ]);
-      const quote = mergeQuotes(extractQuote(latest, symbol), extractYonepseQuote(alternate, symbol));
+      const quote = mergeQuotes(mergeQuotes(extractQuote(latest, symbol), extractYonepseQuote(alternate, symbol)), extractYonepseFinancial(financials, symbol));
       const bars = extractBars(history);
       if (!quote && !bars.length) return send(env, chatId, symbol + " का लागि अहिले सार्वजनिक स्रोतमा डेटा भेटिएन। पछि पुनः प्रयास गर्नुहोस्।");
       return send(env, chatId, formatStock(symbol, quote, bars));
@@ -86,6 +87,25 @@ function extractYonepseQuote(payload, symbol) {
   const row = payload.find(x => String(x.symbol || "").toUpperCase() === symbol);
   if (!row) return null;
   return { company_name: row.name, ltp: row.ltp, previous_close: row.previous_close, percent_change: row.percent_change, high: row.high, low: row.low, volume: row.volume, transaction: row.trades, market_cap: row.market_cap, last_updated: row.last_updated };
+}
+function extractYonepseFinancial(payload, symbol) {
+  if (!Array.isArray(payload)) return null;
+  const company = payload.find(x => String(x.symbol || "").toUpperCase() === symbol);
+  if (!company || !Array.isArray(company.reports) || !company.reports.length) return null;
+  const reports = [...company.reports].sort((a,b) => String(b.submitted_date || b.fy || "").localeCompare(String(a.submitted_date || a.fy || "")));
+  const latest = reports[0];
+  return { eps: latest.eps, pe: latest.pe, financial_period: latest.fy_nepali || latest.fy || latest.quarter };
+}
+async function getCachedJson(url, ttlSeconds=900) {
+  const key = new Request(url, { method: "GET" });
+  const cache = caches.default;
+  const cached = await cache.match(key);
+  if (cached) return cached.json();
+  const response = await fetch(url, { headers: { "accept": "application/json" } });
+  if (!response.ok) throw new Error("Data source HTTP " + response.status);
+  const copy = response.clone();
+  await cache.put(key, new Response(await copy.text(), { headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + ttlSeconds } }));
+  return response.json();
 }
 function mergeQuotes(primary, fallback) {
   if (!primary && !fallback) return null;
