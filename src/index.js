@@ -1,4 +1,5 @@
 const API = "https://samirwagle.github.io/Nepse-All-Scraper/docs/api";
+const YONEPSE = "https://shubhamnpk.github.io/yonepse/data";
 const CACHE_TTL = 60;
 
 export default {
@@ -22,10 +23,11 @@ async function handleMessage(message, env) {
   const chatId = message.chat.id;
   const text = message.text.trim();
   const [rawCommand, ...args] = text.split(/\s+/);
-  const command = rawCommand.split("@")[0].toLowerCase();
+  let command = rawCommand.split("@")[0].toLowerCase();
+  if (!command.startsWith("/") && /^[A-Z0-9-]{2,15}$/i.test(command)) { args.unshift(rawCommand); command = "/stock"; }
   try {
     if (command === "/start") return send(env, chatId,
-      "नमस्कार! म Syntoo's NEPSE Bot हुँ।\n\n" +
+      "नमस्ते 🙏!\nSyntoo's NEPSE BOT मा स्वागत छ।\n\nपहिले tools चलाउन सिक्नुहोस्, सीप र अनुभव बटुल्नुहोस् अनि मात्र लगानी गर्नुहोस्।\n\nकुन स्टकको विवरण चाहियो?\nSymbol दिनुहोस्,\nजस्तै:\nHPPL\nPMLI\nKMCDB\nSHINE\nNABIL\nRBCL\n\nसिधै Symbol लेखेर पठाउनुहोस्।\n\n" +
       "उपलब्ध कमाण्डहरू:\n/help - सहायता\n/stock AKPL - शेयर विवरण\n/market - उपलब्ध बजार सारांश\n\n" +
       "डेटा सार्वजनिक स्रोतबाट आउँछ। Live tick guarantee छैन; अनुपलब्ध तथ्याङ्क अनुमान गरिँदैन।");
     if (command === "/help") return send(env, chatId,
@@ -37,11 +39,12 @@ async function handleMessage(message, env) {
     if (command === "/stock") {
       const symbol = (args[0] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
       if (!symbol) return send(env, chatId, "कृपया symbol दिनुहोस्। उदाहरण: /stock AKPL");
-      const [latest, history] = await Promise.all([
-        getJson(API + "/latest.json"),
-        getJson(API + "/prices/" + encodeURIComponent(symbol) + ".json")
+      const [latest, history, alternate] = await Promise.all([
+        getJson(API + "/latest.json").catch(() => null),
+        getJson(API + "/prices/" + encodeURIComponent(symbol) + ".json").catch(() => null),
+        getJson(YONEPSE + "/nepse_data.json").catch(() => null)
       ]);
-      const quote = extractQuote(latest, symbol);
+      const quote = mergeQuotes(extractQuote(latest, symbol), extractYonepseQuote(alternate, symbol));
       const bars = extractBars(history);
       if (!quote && !bars.length) return send(env, chatId, symbol + " का लागि अहिले सार्वजनिक स्रोतमा डेटा भेटिएन। पछि पुनः प्रयास गर्नुहोस्।");
       return send(env, chatId, formatStock(symbol, quote, bars));
@@ -78,6 +81,16 @@ function extractQuote(payload, symbol) {
   return candidate && typeof candidate === "object" ? candidate : null;
 }
 
+function extractYonepseQuote(payload, symbol) {
+  if (!Array.isArray(payload)) return null;
+  const row = payload.find(x => String(x.symbol || "").toUpperCase() === symbol);
+  if (!row) return null;
+  return { company_name: row.name, ltp: row.ltp, previous_close: row.previous_close, percent_change: row.percent_change, high: row.high, low: row.low, volume: row.volume, transaction: row.trades, market_cap: row.market_cap, last_updated: row.last_updated };
+}
+function mergeQuotes(primary, fallback) {
+  if (!primary && !fallback) return null;
+  return { ...(fallback || {}), ...(primary || {}) };
+}
 function extractBars(payload) {
   const rows = Array.isArray(payload) ? payload : (payload?.data || payload?.prices || payload?.results || []);
   if (!Array.isArray(rows)) return [];
@@ -117,12 +130,12 @@ function formatStock(symbol, quote, bars) {
     "Day Low: " + fmt(low),
     "52 Week High: " + fmt(pick(quote, ["fifty_two_week_high","week_52_high","high52"])),
     "52 Week Low: " + fmt(pick(quote, ["fifty_two_week_low","week_52_low","low52"])),
-    "Transaction: " + fmt(pick(quote, ["transaction","transactions","total_transactions"])),
+    "Transaction: " + fmt(pick(quote, ["transaction","transactions","total_transactions","trades"])),
     "",
     "EPS: " + fmt(pick(quote, ["eps","EPS"])),
     "PE: " + fmt(pick(quote, ["pe","PE","p_e_ratio"])),
     "Floated Shares: " + fmt(pick(quote, ["floated_shares","floatedShares"])),
-    "Market Cap: " + fmt(pick(quote, ["market_cap","marketCap"])),
+    "Market Cap: " + (pick(quote, ["market_cap","marketCap"]) == null ? "Unavailable" : "रु. " + fmt(pick(quote, ["market_cap","marketCap"])) + " करोड"),
     "",
     "Volume: " + fmt(volume),
     "RSI(14): " + fmt(rsi),
@@ -130,9 +143,9 @@ function formatStock(symbol, quote, bars) {
     "EMA20: " + fmt(ema20),
     "EMA50: " + fmt(ema50),
     "Bollinger Bands (lower / middle / upper): " + (bb ? [bb.lower,bb.middle,bb.upper].map(x => fmt(x)).join(" / ") : "Unavailable"),
-    "ADX: Unavailable",
-    "SuperTrend: Unavailable",
-    "ATR: Unavailable",
+    "ADX(14): " + fmt(calcADX(bars, 14)),
+    "SuperTrend(10,3): " + (calcSuperTrend(bars, 10, 3) ? fmt(calcSuperTrend(bars, 10, 3).value) + " (" + calcSuperTrend(bars, 10, 3).trend + ")" : "Unavailable"),
+    "ATR(14): " + fmt(calcATR(bars, 14)),
     "OBV: " + fmt(calcOBV(bars)),
     "Support: " + fmt(last?.low),
     "Resistance: " + fmt(last?.high),
@@ -140,7 +153,6 @@ function formatStock(symbol, quote, bars) {
     "Trend: " + trend,
     "History rows available: " + bars.length,
     "",
-    "Source: Nepse-All-Scraper public API (unofficial). Missing fields are shown as Unavailable.",
     "Thank you for using Syntoo's bot. Please share it with your friends and groups."
   ].filter(Boolean).join("\n");
 }
@@ -186,6 +198,35 @@ function calcBB(values,period,mult) {
   const a=values.slice(-period), mean=a.reduce((x,y)=>x+y,0)/period;
   const sd=Math.sqrt(a.reduce((s,x)=>s+(x-mean)**2,0)/period);
   return {lower:mean-mult*sd,middle:mean,upper:mean+mult*sd};
+}
+function calcTR(b, prev) {
+  if (b.high == null || b.low == null) return null;
+  return prev == null ? b.high-b.low : Math.max(b.high-b.low,Math.abs(b.high-prev),Math.abs(b.low-prev));
+}
+function calcATR(bars,n=14) {
+  if(bars.length<n+1)return null;
+  const tr=bars.slice(1).map((b,i)=>calcTR(b,bars[i].close));
+  if(tr.some(x=>x==null))return null;
+  let a=tr.slice(0,n).reduce((x,y)=>x+y,0)/n;
+  for(const x of tr.slice(n))a=(a*(n-1)+x)/n;
+  return a;
+}
+function calcADX(bars,n=14) {
+  if(bars.length<2*n+1)return null;
+  const tr=[],p=[],m=[];
+  for(let i=1;i<bars.length;i++){const up=bars[i].high-bars[i-1].high,down=bars[i-1].low-bars[i].low;tr.push(calcTR(bars[i],bars[i-1].close));p.push(up>down&&up>0?up:0);m.push(down>up&&down>0?down:0);}
+  if(tr.some(x=>x==null))return null;
+  let t=tr.slice(0,n).reduce((a,b)=>a+b,0),ps=p.slice(0,n).reduce((a,b)=>a+b,0),ms=m.slice(0,n).reduce((a,b)=>a+b,0),dx=[];
+  for(let i=n;i<tr.length;i++){if(i>n){t=t-t/n+tr[i];ps=ps-ps/n+p[i];ms=ms-ms/n+m[i];}const a=t?100*ps/t:0,b=t?100*ms/t:0;dx.push(a+b?100*Math.abs(a-b)/(a+b):0);}
+  if(dx.length<n)return null;
+  let adx=dx.slice(0,n).reduce((a,b)=>a+b,0)/n;for(const x of dx.slice(n))adx=(adx*(n-1)+x)/n;return adx;
+}
+function calcSuperTrend(bars,n=10,mult=3) {
+  if(bars.length<n+1)return null;
+  const tr=bars.slice(1).map((b,i)=>calcTR(b,bars[i].close));if(tr.some(x=>x==null))return null;
+  let atr=tr.slice(0,n).reduce((a,b)=>a+b,0)/n,upper=null,lower=null,trend="Up";
+  for(let i=n;i<bars.length;i++){if(i>n)atr=(atr*(n-1)+tr[i-1])/n;const mid=(bars[i].high+bars[i].low)/2,bu=mid+mult*atr,bl=mid-mult*atr;upper=upper===null||bu<upper||bars[i-1].close>upper?bu:upper;lower=lower===null||bl>lower||bars[i-1].close<lower?bl:lower;if(trend==="Down"&&bars[i].close>upper)trend="Up";else if(trend==="Up"&&bars[i].close<lower)trend="Down";}
+  return {value:trend==="Up"?lower:upper,trend};
 }
 function calcOBV(bars) {
   if(bars.length<2)return null;
