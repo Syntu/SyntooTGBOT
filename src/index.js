@@ -26,6 +26,10 @@ async function handleMessage(message, env) {
   let command = rawCommand.split("@")[0].toLowerCase();
   if (!command.startsWith("/") && /^[A-Z0-9-]{2,15}$/i.test(command)) { args.unshift(rawCommand); command = "/stock"; }
   try {
+    await trackUsage(message, command, args, env);
+    if (command === "/myid") return send(env, chatId, "तपाईंको Telegram User ID: " + message.from.id + "\\nयो ID निजी राख्नुहोस्। Admin dashboard access सेट गर्न आवश्यक परे मात्र प्रयोग गर्नुहोस्।");
+    if (command === "/privacy") return send(env, chatId, "🔒 Privacy जानकारी\\n\\nयो बोटले Telegram User ID, उपलब्ध username/language, प्रयोग सुरु/अन्तिम समय, प्रयोग संख्या र चलाइएका command तथा stock symbol रेकर्ड गर्छ।\\n\\nTelegram ले सामान्यतया तपाईंको देश वा IP बोटलाई दिँदैन, त्यसैले देश अनुमान गरेर राखिँदैन। तपाईंले स्वेच्छाले देश/location दिनुभएको अवस्थामा मात्र राख्न सकिन्छ।\\n\\nपासवर्ड, फोन नम्बर वा message history सङ्कलन गरिँदैन।");
+    if (command === "/stats") return send(env, chatId, env.ADMIN_USER_ID && String(message.from.id) === String(env.ADMIN_USER_ID) ? await formatUserStats(env) : "यो विवरण बोटको प्रशासकका लागि मात्र उपलब्ध छ।");
     if (command === "/start") return send(env, chatId,
       "नमस्ते 🙏!\nSyntoo's NEPSE BOT मा स्वागत छ।\n\nपहिले tools चलाउन सिक्नुहोस्, सीप र अनुभव बटुल्नुहोस् अनि मात्र लगानी गर्नुहोस्।\n\nकुन स्टकको विवरण चाहियो?\nSymbol दिनुहोस्,\nजस्तै:\nHPPL\nPMLI\nKMCDB\nSHINE\nNABIL\nRBCL");
     if (command === "/help") return send(env, chatId,
@@ -59,7 +63,34 @@ async function handleMessage(message, env) {
   }
 }
 
-async function send(env, chatId, text) {
+
+async function trackUsage(message, command, args, env) {
+  if (!env.DB || !message.from?.id) return;
+  const now = new Date().toISOString();
+  const id = String(message.from.id);
+  const username = message.from.username || null;
+  const language = message.from.language_code || null;
+  const symbol = command === "/stock" ? (args[0] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0,15) : null;
+  await env.DB.prepare(
+    "INSERT INTO users (telegram_id, username, language_code, first_seen, last_seen, total_messages) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, language_code=excluded.language_code, last_seen=excluded.last_seen, total_messages=users.total_messages+1"
+  ).bind(id, username, language, now, now).run();
+  await env.DB.prepare(
+    "INSERT INTO usage_events (telegram_id, command, symbol, created_at) VALUES (?, ?, ?, ?)"
+  ).bind(id, command.slice(0,32), symbol, now).run();
+}
+async function formatUserStats(env) {
+  if (!env.DB) return "Analytics database जोडिएको छैन।";
+  const [total, today, commands, countries] = await Promise.all([
+    env.DB.prepare("SELECT COUNT(*) AS total FROM users").first(),
+    env.DB.prepare("SELECT COUNT(*) AS total FROM users WHERE last_seen >= ?").bind(new Date(Date.now()-86400000).toISOString()).first(),
+    env.DB.prepare("SELECT command, COUNT(*) AS uses FROM usage_events GROUP BY command ORDER BY uses DESC LIMIT 10").all(),
+    env.DB.prepare("SELECT COALESCE(country, 'Not provided') AS country, COUNT(*) AS users FROM users GROUP BY country ORDER BY users DESC LIMIT 10").all()
+  ]);
+  const cmdLines = (commands.results || []).map(x => x.command + ": " + x.uses).join("\\n") || "अहिलेसम्म छैन";
+  const countryLines = (countries.results || []).map(x => x.country + ": " + x.users).join("\\n") || "अहिलेसम्म छैन";
+  return "📊 Syntoo NEPSE Bot — User Analytics\\n\\nTotal users: " + (total?.total || 0) + "\\nActive users (last 24h): " + (today?.total || 0) + "\\n\\nCommand usage:\\n" + cmdLines + "\\n\\nCountry (voluntarily provided only):\\n" + countryLines;
+}
+\nasync function send(env, chatId, text) {
   if (!env.TELEGRAM_BOT_TOKEN) throw new Error("TELEGRAM_BOT_TOKEN secret सेट गरिएको छैन");
   const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
     method: "POST",
