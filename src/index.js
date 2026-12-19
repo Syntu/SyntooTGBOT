@@ -90,7 +90,8 @@ async function formatUserStats(env) {
   const countryLines = (countries.results || []).map(x => x.country + ": " + x.users).join("\\n") || "अहिलेसम्म छैन";
   return "📊 Syntoo NEPSE Bot — User Analytics\\n\\nTotal users: " + (total?.total || 0) + "\\nActive users (last 24h): " + (today?.total || 0) + "\\n\\nCommand usage:\\n" + cmdLines + "\\n\\nCountry (voluntarily provided only):\\n" + countryLines;
 }
-\nasync function send(env, chatId, text) {
+
+async function send(env, chatId, text) {
   if (!env.TELEGRAM_BOT_TOKEN) throw new Error("TELEGRAM_BOT_TOKEN secret सेट गरिएको छैन");
   const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
     method: "POST",
