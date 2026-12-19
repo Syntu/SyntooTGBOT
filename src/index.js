@@ -1,7 +1,7 @@
 const API = "https://samirwagle.github.io/Nepse-All-Scraper/docs/api";
 const YONEPSE = "https://shubhamnpk.github.io/yonepse/data";
 const CACHE_TTL = 60;
-const SITE_HTML = String.raw\`<!doctype html>
+const SITE_HTML = String.raw`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -39,7 +39,7 @@ function renderMarket(data){marketRows=rowsFrom(data);let advancing=0,declining=
 async function loadMarket(){try{const r=await fetch("/api/market");if(!r.ok)throw Error("HTTP "+r.status);renderMarket(await r.json());}catch(e){$("status").textContent="Feed unavailable";$("marketRows").innerHTML='<tr><td colspan="6" class="loading">Could not load public market data. Please try again later.</td></tr>';}}
 async function loadStock(symbol){if(!symbol)return;$("stockPanel").style.display="block";$("stockTitle").textContent=symbol.toUpperCase();$("stockName").textContent="Loading stock data…";$("stockDetails").innerHTML="";$("stockPrice").textContent="—";$("stockChange").textContent="";try{const r=await fetch("/api/stock?symbol="+encodeURIComponent(symbol));const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Stock not found");const q=d.quote||{},p=pick(q,["ltp","LTP","close","Close"]);$("stockTitle").textContent=d.symbol;$("stockName").textContent=q.company_name||q.companyName||q.name||"";$("stockPrice").textContent=fmt(p);const ch=pick(q,["percent_change","change_percent","perChange"]);$("stockChange").textContent=ch===null?"Change: Unavailable":(ch>0?"+":"")+fmt(ch)+"%";$("stockChange").className=ch>0?"up":ch<0?"down":"muted";const fields=[["Previous close",pick(q,["previous_close","previousClose","PreviousClose"])],["Day high",pick(q,["high","High"])],["Day low",pick(q,["low","Low"])],["52-week high",d.weekHigh],["52-week low",d.weekLow],["Volume",pick(q,["volume","qty","Volume"])],["Transactions",pick(q,["transaction","transactions","trades"])],["EPS",pick(q,["eps","EPS"])],["P/E",pick(q,["pe","PE"])],["Book value",pick(q,["book_value","bookValue"])],["Market cap (Cr.)",pick(q,["market_cap","marketCap"])],["RSI (14)",d.indicators?.rsi],["EMA 20",d.indicators?.ema20],["EMA 50",d.indicators?.ema50],["MACD",d.indicators?.macd],["ATR (14)",d.indicators?.atr],["ADX (14)",d.indicators?.adx],["SuperTrend",d.indicators?.supertrend]];$("stockDetails").innerHTML=fields.map(([k,v])=>'<div class="detail"><small>'+k+'</small><b>'+fmt(v)+'</b></div>').join("");$("historyCount").textContent="Historical rows available: "+(d.historyRows||0)+(d.weekCalculated?" · 52-week range calculated from available history":"");}catch(e){$("stockName").textContent="Data unavailable: "+e.message;}}
 $("searchForm").addEventListener("submit",e=>{e.preventDefault();loadStock($("symbolInput").value.trim().toUpperCase());});$("closeStock").addEventListener("click",()=>$("stockPanel").style.display="none");loadMarket();setInterval(loadMarket,60000);
-</script></body></html>\`;
+</script></body></html>`;
 
 export default {
   async fetch(request, env, ctx) {
