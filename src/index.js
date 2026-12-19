@@ -27,15 +27,13 @@ async function handleMessage(message, env) {
   if (!command.startsWith("/") && /^[A-Z0-9-]{2,15}$/i.test(command)) { args.unshift(rawCommand); command = "/stock"; }
   try {
     if (command === "/start") return send(env, chatId,
-      "नमस्ते 🙏!\nSyntoo's NEPSE BOT मा स्वागत छ।\n\nपहिले tools चलाउन सिक्नुहोस्, सीप र अनुभव बटुल्नुहोस् अनि मात्र लगानी गर्नुहोस्।\n\nकुन स्टकको विवरण चाहियो?\nSymbol दिनुहोस्,\nजस्तै:\nHPPL\nPMLI\nKMCDB\nSHINE\nNABIL\nRBCL\n\nसिधै Symbol लेखेर पठाउनुहोस्।\n\n" +
-      "उपलब्ध कमाण्डहरू:\n/help - सहायता\n/stock AKPL - शेयर विवरण\n/market - उपलब्ध बजार सारांश\n\n" +
-      "डेटा सार्वजनिक स्रोतबाट आउँछ। Live tick guarantee छैन; अनुपलब्ध तथ्याङ्क अनुमान गरिँदैन।");
+      "नमस्ते 🙏!\nSyntoo's NEPSE BOT मा स्वागत छ।\n\nपहिले tools चलाउन सिक्नुहोस्, सीप र अनुभव बटुल्नुहोस् अनि मात्र लगानी गर्नुहोस्।\n\nकुन स्टकको विवरण चाहियो?\nSymbol दिनुहोस्,\nजस्तै:\nHPPL\nPMLI\nKMCDB\nSHINE\nNABIL\nRBCL");
     if (command === "/help") return send(env, chatId,
       "📊 Syntoo's NEPSE Bot\n\n" +
-      "/stock SYMBOL — शेयरको पछिल्लो उपलब्ध मूल्य र प्राविधिक विवरण\n" +
+      "सिधै SYMBOL — शेयरको पछिल्लो उपलब्ध मूल्य र प्राविधिक विवरण\n/stock SYMBOL — यही विवरण command बाट पनि हेर्न सकिन्छ\n" +
       "/market — पछिल्लो उपलब्ध बजार snapshot\n" +
       "/health — Worker status (वेब URL मा)\n\n" +
-      "उदाहरण: /stock AKPL");
+      "उदाहरण: SPDL वा /stock SPDL");
     if (command === "/stock") {
       const symbol = (args[0] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
       if (!symbol) return send(env, chatId, "कृपया symbol दिनुहोस्। उदाहरण: /stock AKPL");
