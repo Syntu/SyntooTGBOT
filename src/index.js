@@ -28,7 +28,17 @@ async function handleMessage(message, env) {
   try {
     await trackUsage(message, command, args, env);
     if (command === "/myid") return send(env, chatId, "तपाईंको Telegram User ID: " + message.from.id + "\\nयो ID निजी राख्नुहोस्। Admin dashboard access सेट गर्न आवश्यक परे मात्र प्रयोग गर्नुहोस्।");
-    if (command === "/privacy") return send(env, chatId, "🔒 Privacy जानकारी\\n\\nयो बोटले Telegram User ID, उपलब्ध username/language, प्रयोग सुरु/अन्तिम समय, प्रयोग संख्या र चलाइएका command तथा stock symbol रेकर्ड गर्छ।\\n\\nTelegram ले सामान्यतया तपाईंको देश वा IP बोटलाई दिँदैन, त्यसैले देश अनुमान गरेर राखिँदैन। तपाईंले स्वेच्छाले देश/location दिनुभएको अवस्थामा मात्र राख्न सकिन्छ।\\n\\nपासवर्ड, फोन नम्बर वा message history सङ्कलन गरिँदैन।");
+    if (command === "/privacy") return send(env, chatId, "🔒 Privacy जानकारी\\n\\nयो बोटले Telegram User ID, उपलब्ध username/language, प्रयोग सुरु/अन्तिम समय, प्रयोग संख्या र चलाइएका command तथा stock symbol रेकर्ड गर्छ।\\n\\nTelegram ले सामान्यतया तपाईंको देश वा IP बोटलाई दिँदैन, त्यसैले देश अनुमान गरेर राखिँदैन। देश स्वेच्छाले दिन चाहनुहुन्छ भने /country Nepal जस्तै लेख्नुहोस्।\\n\\nपासवर्ड, फोन नम्बर वा message history सङ्कलन गरिँदैन।");
+    if (command === "/country") {
+      const country = args.join(" ").trim().slice(0,56);
+      if (!country) return send(env, chatId, "देश स्वेच्छाले दिन चाहनुहुन्छ भने /country Nepal जस्तै लेख्नुहोस्। हटाउन /country clear लेख्नुहोस्।");
+      if (country.toLowerCase() === "clear") {
+        await env.DB.prepare("UPDATE users SET country=NULL, country_source=NULL WHERE telegram_id=?").bind(String(message.from.id)).run();
+        return send(env, chatId, "तपाईंले दिनुभएको देशको विवरण हटाइयो।");
+      }
+      await env.DB.prepare("UPDATE users SET country=?, country_source='user_declared' WHERE telegram_id=?").bind(country, String(message.from.id)).run();
+      return send(env, chatId, "धन्यवाद! तपाईंले स्वेच्छाले दिनुभएको देश रेकर्ड गरियो: " + country + "\\nहटाउन /country clear लेख्नुहोस्।");
+    }
     if (command === "/stats") return send(env, chatId, env.ADMIN_USER_ID && String(message.from.id) === String(env.ADMIN_USER_ID) ? await formatUserStats(env) : "यो विवरण बोटको प्रशासकका लागि मात्र उपलब्ध छ।");
     if (command === "/start") return send(env, chatId,
       "नमस्ते 🙏!\nSyntoo's NEPSE BOT मा स्वागत छ।\n\nपहिले tools चलाउन सिक्नुहोस्, सीप र अनुभव बटुल्नुहोस् अनि मात्र लगानी गर्नुहोस्।\n\nकुन स्टकको विवरण चाहियो?\nSymbol दिनुहोस्,\nजस्तै:\nHPPL\nPMLI\nKMCDB\nSHINE\nNABIL\nRBCL");
