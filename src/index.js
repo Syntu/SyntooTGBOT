@@ -37,13 +37,14 @@ async function handleMessage(message, env) {
     if (command === "/stock") {
       const symbol = (args[0] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
       if (!symbol) return send(env, chatId, "कृपया symbol दिनुहोस्। उदाहरण: /stock AKPL");
-      const [latest, history, alternate, financials] = await Promise.all([
+      const [latest, history, alternate, financials, profiles] = await Promise.all([
         getJson(API + "/latest.json").catch(() => null),
         getJson(API + "/prices/" + encodeURIComponent(symbol) + ".json").catch(() => null),
         getJson(YONEPSE + "/nepse_data.json").catch(() => null),
-        getCachedJson(YONEPSE + "/company/financials.json", 900).catch(() => null)
+        getCachedJson(YONEPSE + "/company/financials.json", 900).catch(() => null),
+        getCachedJson(YONEPSE + "/company/profiles.json", 3600).catch(() => null)
       ]);
-      const quote = mergeQuotes(mergeQuotes(extractQuote(latest, symbol), extractYonepseQuote(alternate, symbol)), extractYonepseFinancial(financials, symbol));
+      const quote = mergeQuotes(mergeQuotes(mergeQuotes(extractQuote(latest, symbol), extractYonepseQuote(alternate, symbol)), extractYonepseFinancial(financials, symbol)), extractYonepseProfile(profiles, symbol));
       const bars = extractBars(history);
       if (!quote && !bars.length) return send(env, chatId, symbol + " का लागि अहिले सार्वजनिक स्रोतमा डेटा भेटिएन। पछि पुनः प्रयास गर्नुहोस्।");
       return send(env, chatId, formatStock(symbol, quote, bars));
@@ -105,6 +106,23 @@ async function getCachedJson(url, ttlSeconds=900) {
   await cache.put(key, new Response(await copy.text(), { headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + ttlSeconds } }));
   return response.json();
 }
+function extractYonepseProfile(payload, symbol) {
+  if (!payload) return null;
+  const rows = Array.isArray(payload) ? payload : (payload.data || payload.companies || []);
+  if (!Array.isArray(rows)) return null;
+  const row = rows.find(x => String(x.symbol || x.Symbol || "").toUpperCase() === symbol);
+  if (!row) return null;
+  const result = {};
+  const keys = {
+    floated_shares: ["floated_shares","floatedShares","float_shares","floatShares","public_shares","publicShares","listed_shares","listedShares"]
+  };
+  for (const [target, candidates] of Object.entries(keys)) {
+    for (const key of candidates) {
+      if (row[key] !== undefined && row[key] !== null && row[key] !== "") { result[target] = row[key]; break; }
+    }
+  }
+  return result;
+}
 function mergeQuotes(primary, fallback) {
   if (!primary && !fallback) return null;
   return { ...(fallback || {}), ...(primary || {}) };
@@ -130,6 +148,9 @@ function formatStock(symbol, quote, bars) {
   const high = pick(quote, ["high","High"]) ?? last?.high;
   const low = pick(quote, ["low","Low"]) ?? last?.low;
   const volume = pick(quote, ["qty","volume","Volume","total_traded_quantity"]) ?? last?.volume;
+  const weekRange = calc52WeekRange(bars);
+  const weekHigh = pick(quote, ["fifty_two_week_high","week_52_high","high52","high_52_week"]) ?? weekRange?.high;
+  const weekLow = pick(quote, ["fifty_two_week_low","week_52_low","low52","low_52_week"]) ?? weekRange?.low;
   const closes = bars.map(x => x.close);
   const rsi = calcRSI(closes, 14);
   const ema20 = calcEMA(closes, 20);
@@ -146,8 +167,8 @@ function formatStock(symbol, quote, bars) {
     "Previous Close: " + fmt(pick(quote, ["previous_close","previousClose","PreviousClose"]) ?? prev?.close),
     "Day High: " + fmt(high),
     "Day Low: " + fmt(low),
-    "52 Week High: " + fmt(pick(quote, ["fifty_two_week_high","week_52_high","high52"])),
-    "52 Week Low: " + fmt(pick(quote, ["fifty_two_week_low","week_52_low","low52"])),
+    "52 Week High: " + fmt(weekHigh) + (weekHigh != null && pick(quote, ["fifty_two_week_high","week_52_high","high52","high_52_week"]) == null ? " (Calculated)" : ""),
+    "52 Week Low: " + fmt(weekLow) + (weekLow != null && pick(quote, ["fifty_two_week_low","week_52_low","low52","low_52_week"]) == null ? " (Calculated)" : ""),
     "Transaction: " + fmt(pick(quote, ["transaction","transactions","total_transactions","trades"])),
     "",
     "EPS: " + fmt(pick(quote, ["eps","EPS"])),
@@ -169,6 +190,7 @@ function formatStock(symbol, quote, bars) {
     "Resistance: " + fmt(last?.high),
     "",
     "Trend: " + trend,
+    "",
     "History rows available: " + bars.length,
     "",
     "Thank you for using Syntoo's bot. Please share it with your friends and groups."
@@ -216,6 +238,26 @@ function calcBB(values,period,mult) {
   const a=values.slice(-period), mean=a.reduce((x,y)=>x+y,0)/period;
   const sd=Math.sqrt(a.reduce((s,x)=>s+(x-mean)**2,0)/period);
   return {lower:mean-mult*sd,middle:mean,upper:mean+mult*sd};
+}
+function calc52WeekRange(bars) {
+  if (!Array.isArray(bars) || !bars.length) return null;
+  const lastDate = bars.at(-1)?.date;
+  let windowBars = [];
+  if (lastDate) {
+    const end = new Date(lastDate);
+    if (!Number.isNaN(end.getTime())) {
+      const start = new Date(end.getTime() - 365 * 24 * 60 * 60 * 1000);
+      windowBars = bars.filter(b => {
+        const d = new Date(b.date);
+        return !Number.isNaN(d.getTime()) && d >= start && d <= end;
+      });
+    }
+  }
+  if (windowBars.length < 30) windowBars = bars.slice(-252);
+  const highs = windowBars.map(b => b.high).filter(Number.isFinite);
+  const lows = windowBars.map(b => b.low).filter(Number.isFinite);
+  if (!highs.length || !lows.length) return null;
+  return { high: Math.max(...highs), low: Math.min(...lows), rows: windowBars.length };
 }
 function calcTR(b, prev) {
   if (b.high == null || b.low == null) return null;
