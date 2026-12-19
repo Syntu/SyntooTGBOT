@@ -93,7 +93,7 @@ function extractYonepseFinancial(payload, symbol) {
   if (!company || !Array.isArray(company.reports) || !company.reports.length) return null;
   const reports = [...company.reports].sort((a,b) => String(b.submitted_date || b.fy || "").localeCompare(String(a.submitted_date || a.fy || "")));
   const latest = reports[0];
-  return { eps: latest.eps, pe: latest.pe, financial_period: latest.fy_nepali || latest.fy || latest.quarter };
+  return { eps: latest.eps, pe: latest.pe, book_value: latest.net_worth_per_share, financial_period: latest.fy_nepali || latest.fy || latest.quarter };
 }
 async function getCachedJson(url, ttlSeconds=900) {
   const key = new Request(url, { method: "GET" });
@@ -173,7 +173,7 @@ function formatStock(symbol, quote, bars) {
     "",
     "EPS: " + fmt(pick(quote, ["eps","EPS"])),
     "PE: " + fmt(pick(quote, ["pe","PE","p_e_ratio"])),
-    "Floated Shares: " + fmt(pick(quote, ["floated_shares","floatedShares"])),
+    "Book Value: " + fmt(pick(quote, ["book_value","bookValue","net_worth_per_share","netWorthPerShare"])),
     "Market Cap: " + (pick(quote, ["market_cap","marketCap"]) == null ? "Unavailable" : "रु. " + fmt(pick(quote, ["market_cap","marketCap"])) + " करोड"),
     "",
     "Volume: " + fmt(volume),
@@ -194,7 +194,7 @@ function formatStock(symbol, quote, bars) {
     "History rows available: " + bars.length,
     "",
     "Thank you for using Syntoo's bot. Please share it with your friends and groups."
-  ].filter(Boolean).join("\n");
+  ].filter(Boolean).join("\n\n");
 }
 
 function formatMarket(payload) {
