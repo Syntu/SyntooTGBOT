@@ -200,6 +200,8 @@ function findRows(payload) {
   if (Array.isArray(payload.data)) return payload.data;
   if (Array.isArray(payload.companies)) return payload.companies;
   if (Array.isArray(payload.results)) return payload.results;
+  if (Array.isArray(payload.columns) && Array.isArray(payload.rows)) return payload.rows.map(row=>Object.fromEntries(payload.columns.map((key,i)=>[key,row[i]??null])));
+  if (payload.data && Array.isArray(payload.data.columns) && Array.isArray(payload.data.rows)) return payload.data.rows.map(row=>Object.fromEntries(payload.data.columns.map((key,i)=>[key,row[i]??null])));
   return [];
 }
 function findCompany(payload, symbol) {
