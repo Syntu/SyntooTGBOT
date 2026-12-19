@@ -46,7 +46,7 @@ async function handleMessage(message, env) {
       ]);
       const quote = mergeQuotes(mergeQuotes(mergeQuotes(extractQuote(latest, symbol), extractYonepseQuote(alternate, symbol)), extractYonepseFinancial(financials, symbol)), extractYonepseProfile(profiles, symbol));
       const bars = extractBars(history);
-      if (!quote && !bars.length) return send(env, chatId, symbol + " का लागि अहिले सार्वजनिक स्रोतमा डेटा भेटिएन। पछि पुनः प्रयास गर्नुहोस्।");
+      if (!quote && !bars.length) return send(env, chatId, symbol + " गल्ती भए जस्तो छ,\nएकपटक राम्रोसँग चेक गरेर पुनः प्रयास गर्नुहोला।\nधन्यवाद!!");
       return send(env, chatId, formatStock(symbol, quote, bars));
     }
     if (command === "/market") {
@@ -193,8 +193,8 @@ function formatStock(symbol, quote, bars) {
     "",
     "History rows available: " + bars.length,
     "",
-    "Thank you for using Syntoo's bot. Please share it with your friends and groups."
-  ].filter(Boolean).join("\n\n");
+    "Thank you 🙏🙏 for using Syntoo's bot. Please share it with your friends and groups."
+  ].join("\n");
 }
 
 function formatMarket(payload) {
