@@ -1,12 +1,60 @@
 const API = "https://samirwagle.github.io/Nepse-All-Scraper/docs/api";
 const YONEPSE = "https://shubhamnpk.github.io/yonepse/data";
 const CACHE_TTL = 60;
+const SITE_HTML = String.raw\`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111f"><meta name="description" content="Syntoo NEPSE — Nepal stock market data, stock quotes and technical indicators.">
+<title>Syntoo NEPSE — Market Dashboard</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101d30;--panel2:#14243a;--line:#233650;--muted:#91a4bd;--text:#eef5ff;--green:#32d49a;--red:#ff6b7a;--blue:#6ba8ff;--gold:#f6c76b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#18395a 0,transparent 35%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:22px 18px 50px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:25px}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#3d8cff,#35d6a0);display:grid;place-items:center;color:#061322;font-weight:900;font-size:21px}.brand h1{font-size:20px;line-height:1.15;margin:0}.brand small{color:var(--muted)}.status{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:7px 11px}.dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;margin-right:7px}
+.hero{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:10px 0 22px}.hero h2{font-size:clamp(25px,4vw,38px);margin:0 0 5px;letter-spacing:-1px}.hero p{color:var(--muted);margin:0}.search{display:flex;gap:8px;width:min(440px,100%)}input{min-width:0;flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 14px;color:var(--text);font:inherit;text-transform:uppercase;outline:none}input:focus{border-color:var(--blue)}button{border:0;border-radius:12px;padding:0 18px;background:var(--green);color:#061b1a;font-weight:800;font:inherit;cursor:pointer}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.card{background:linear-gradient(145deg,var(--panel),#0d192a);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}.metric-label{font-size:12px;color:var(--muted)}.metric{font-size:clamp(20px,3vw,27px);font-weight:750;margin-top:5px;letter-spacing:-.5px}.sub{font-size:12px;color:var(--muted);margin-top:3px}.section{display:flex;justify-content:space-between;align-items:center;margin:27px 0 12px;gap:12px}.section h3{font-size:17px;margin:0}.section span{font-size:12px;color:var(--muted)}.tablebox{overflow:auto;border:1px solid var(--line);border-radius:15px;background:var(--panel)}table{border-collapse:collapse;width:100%;min-width:560px}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #1c2c42;font-variant-numeric:tabular-nums}th{color:var(--muted);font-size:12px;font-weight:600}td{font-size:13px}tbody tr:last-child td{border-bottom:0}tbody tr{cursor:pointer}tbody tr:hover{background:#172941}.sym{font-weight:800;color:#c9e0ff}.up{color:var(--green)}.down{color:var(--red)}.muted{color:var(--muted)}
+.stock{display:none;margin-top:20px}.stock-head{display:flex;justify-content:space-between;align-items:start;gap:15px}.stock-head h3{margin:0;font-size:21px}.stock-head p{margin:3px 0;color:var(--muted);font-size:13px}.price{font-size:30px;font-weight:800;margin-top:10px}.detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:15px}.detail{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}.detail b{display:block;font-size:17px;margin-top:3px}.detail small{color:var(--muted)}.close{background:#24354d;color:var(--text);padding:8px 12px}.notice{color:var(--muted);font-size:12px;margin-top:23px;border-top:1px solid var(--line);padding-top:15px}.error{color:var(--red);font-size:13px;margin-top:8px}.loading{color:var(--muted);padding:20px;text-align:center}
+@media(max-width:760px){.hero{display:block}.search{margin-top:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.top{align-items:start}.status{white-space:nowrap}.wrap{padding:17px 13px 35px}}
+</style></head>
+<body><main class="wrap">
+<header class="top"><div class="brand"><div class="logo">S</div><div><h1>Syntoo NEPSE</h1><small>Market intelligence dashboard</small></div></div><div class="status"><i class="dot"></i><span id="status">Connecting to data</span></div></header>
+<section class="hero"><div><h2>NEPSE Market Dashboard</h2><p>Latest available public market data at a glance.</p></div><form class="search" id="searchForm"><input id="symbolInput" placeholder="Enter stock symbol e.g. HPPL" maxlength="15" autocomplete="off"><button id="searchBtn">Search</button></form></section>
+<section class="grid">
+<div class="card"><div class="metric-label">Market snapshot entries</div><div class="metric" id="count">—</div><div class="sub">Available in public feed</div></div>
+<div class="card"><div class="metric-label">Advancing</div><div class="metric up" id="adv">—</div><div class="sub">Among returned entries</div></div>
+<div class="card"><div class="metric-label">Declining</div><div class="metric down" id="dec">—</div><div class="sub">Among returned entries</div></div>
+<div class="card"><div class="metric-label">Last checked</div><div class="metric" style="font-size:18px" id="updated">—</div><div class="sub">Browser local time</div></div>
+</section>
+<section id="stockPanel" class="stock card"><div class="stock-head"><div><h3 id="stockTitle">Stock detail</h3><p id="stockName"></p><div class="price" id="stockPrice">—</div><div id="stockChange" class="muted"></div></div><button class="close" id="closeStock" type="button">Close</button></div><div class="detail-grid" id="stockDetails"></div><div class="sub" id="historyCount"></div></section>
+<div class="section"><h3>Market snapshot</h3><span>Tap a symbol to view details</span></div><div class="tablebox"><table><thead><tr><th>Symbol</th><th>Last price</th><th>Change %</th><th>Day high</th><th>Day low</th><th>Volume</th></tr></thead><tbody id="marketRows"><tr><td colspan="6" class="loading">Loading market data…</td></tr></tbody></table></div>
+<div class="notice">Data is sourced from publicly available, unofficial sources. Prices are not guaranteed to be tick-by-tick live. Missing fields are shown as unavailable. This website is for information and education, not investment advice.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let marketRows=[];
+const num=v=>{if(v===null||v===undefined||v==="")return null;const n=Number(String(v).replace(/,/g,"").replace(/%/g,""));return Number.isFinite(n)?n:null};
+const pick=(o,keys)=>{for(const k of keys){const n=num(o?.[k]);if(n!==null)return n;}return null};
+const fmt=v=>v===null||v===undefined?"Unavailable":Number(v).toLocaleString("en-US",{maximumFractionDigits:2});
+function rowsFrom(data){if(Array.isArray(data))return data.map((q,i)=>[q.symbol||q.Symbol||String(i),q]);const d=data?.data??data?.stocks??data;return Array.isArray(d)?d.map((q,i)=>[q.symbol||q.Symbol||String(i),q]):Object.entries(d||{}).filter(([k,v])=>v&&typeof v==="object").map(([k,v])=>[k,v]);}
+function renderMarket(data){marketRows=rowsFrom(data);let advancing=0,declining=0;const body=$("marketRows");if(!marketRows.length){body.innerHTML='<tr><td colspan="6" class="loading">Market snapshot is currently unavailable.</td></tr>';}else{body.innerHTML=marketRows.slice(0,100).map(([s,q])=>{const p=pick(q,["percent_change","change_percent","perChange","ChangePercent"]);if(p>0)advancing++;if(p<0)declining++;return '<tr data-symbol="'+String(s).replace(/[^a-z0-9-]/gi,"")+'"><td class="sym">'+s+'</td><td>'+fmt(pick(q,["ltp","LTP","close","Close"]))+'</td><td class="'+(p>0?"up":p<0?"down":"muted")+'">'+(p===null?"Unavailable":(p>0?"+":"")+fmt(p)+"%")+'</td><td>'+fmt(pick(q,["high","High"]))+'</td><td>'+fmt(pick(q,["low","Low"]))+'</td><td>'+fmt(pick(q,["volume","qty","Volume"]))+'</td></tr>';}).join("");body.querySelectorAll("tr[data-symbol]").forEach(tr=>tr.addEventListener("click",()=>loadStock(tr.dataset.symbol)));} $("count").textContent=marketRows.length||"—";$("adv").textContent=advancing;$("dec").textContent=declining;$("updated").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("status").textContent=marketRows.length?"Data available":"Data unavailable";}
+async function loadMarket(){try{const r=await fetch("/api/market");if(!r.ok)throw Error("HTTP "+r.status);renderMarket(await r.json());}catch(e){$("status").textContent="Feed unavailable";$("marketRows").innerHTML='<tr><td colspan="6" class="loading">Could not load public market data. Please try again later.</td></tr>';}}
+async function loadStock(symbol){if(!symbol)return;$("stockPanel").style.display="block";$("stockTitle").textContent=symbol.toUpperCase();$("stockName").textContent="Loading stock data…";$("stockDetails").innerHTML="";$("stockPrice").textContent="—";$("stockChange").textContent="";try{const r=await fetch("/api/stock?symbol="+encodeURIComponent(symbol));const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Stock not found");const q=d.quote||{},p=pick(q,["ltp","LTP","close","Close"]);$("stockTitle").textContent=d.symbol;$("stockName").textContent=q.company_name||q.companyName||q.name||"";$("stockPrice").textContent=fmt(p);const ch=pick(q,["percent_change","change_percent","perChange"]);$("stockChange").textContent=ch===null?"Change: Unavailable":(ch>0?"+":"")+fmt(ch)+"%";$("stockChange").className=ch>0?"up":ch<0?"down":"muted";const fields=[["Previous close",pick(q,["previous_close","previousClose","PreviousClose"])],["Day high",pick(q,["high","High"])],["Day low",pick(q,["low","Low"])],["52-week high",d.weekHigh],["52-week low",d.weekLow],["Volume",pick(q,["volume","qty","Volume"])],["Transactions",pick(q,["transaction","transactions","trades"])],["EPS",pick(q,["eps","EPS"])],["P/E",pick(q,["pe","PE"])],["Book value",pick(q,["book_value","bookValue"])],["Market cap (Cr.)",pick(q,["market_cap","marketCap"])],["RSI (14)",d.indicators?.rsi],["EMA 20",d.indicators?.ema20],["EMA 50",d.indicators?.ema50],["MACD",d.indicators?.macd],["ATR (14)",d.indicators?.atr],["ADX (14)",d.indicators?.adx],["SuperTrend",d.indicators?.supertrend]];$("stockDetails").innerHTML=fields.map(([k,v])=>'<div class="detail"><small>'+k+'</small><b>'+fmt(v)+'</b></div>').join("");$("historyCount").textContent="Historical rows available: "+(d.historyRows||0)+(d.weekCalculated?" · 52-week range calculated from available history":"");}catch(e){$("stockName").textContent="Data unavailable: "+e.message;}}
+$("searchForm").addEventListener("submit",e=>{e.preventDefault();loadStock($("symbolInput").value.trim().toUpperCase());});$("closeStock").addEventListener("click",()=>$("stockPanel").style.display="none");loadMarket();setInterval(loadMarket,60000);
+</script></body></html>\`;
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true, app: "Syntoo NEPSE Bot", time: new Date().toISOString() });
-    if (url.pathname !== "/telegram") return new Response("Syntoo NEPSE Bot is running. Telegram webhook: /telegram", { status: 200 });
+    if (url.pathname === "/" || url.pathname === "/index.html") return new Response(SITE_HTML, { headers: { "content-type": "text/html; charset=UTF-8", "cache-control": "public, max-age=300" } });
+    if (url.pathname === "/api/market") {
+      try { return json(await getJson(API + "/latest.json")); } catch (err) { return json({ error: safeError(err) }, 502); }
+    }
+    if (url.pathname === "/api/stock") {
+      const symbol = (url.searchParams.get("symbol") || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0,15);
+      if (!symbol) return json({ ok:false, error:"Please provide a stock symbol." }, 400);
+      try { return json(await getStockPayload(symbol)); } catch (err) { return json({ ok:false, error:safeError(err) }, 502); }
+    }
+    if (url.pathname !== "/telegram") return new Response("Not found", { status: 404 });
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
     const secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
     if (!env.WEBHOOK_SECRET || secret !== env.WEBHOOK_SECRET) return new Response("Unauthorized", { status: 401 });
@@ -73,6 +121,25 @@ async function handleMessage(message, env) {
   }
 }
 
+
+
+async function getStockPayload(symbol) {
+  const [latest, history, alternate, financials, profiles] = await Promise.all([
+    getJson(API + "/latest.json").catch(() => null),
+    getJson(API + "/prices/" + encodeURIComponent(symbol) + ".json").catch(() => null),
+    getJson(YONEPSE + "/nepse_data.json").catch(() => null),
+    getCachedJson(YONEPSE + "/company/financials.json", 900).catch(() => null),
+    getCachedJson(YONEPSE + "/company/profiles.json", 3600).catch(() => null)
+  ]);
+  const quote = mergeQuotes(mergeQuotes(mergeQuotes(extractQuote(latest, symbol), extractYonepseQuote(alternate, symbol)), extractYonepseFinancial(financials, symbol)), extractYonepseProfile(profiles, symbol));
+  const bars = extractBars(history);
+  if (!quote && !bars.length) return { ok:false, error:"Symbol not found or data unavailable: " + symbol };
+  const closes = bars.map(x => x.close);
+  const macd = calcMACD(closes);
+  const st = calcSuperTrend(bars,10,3);
+  const range = calc52WeekRange(bars);
+  return { ok:true, symbol, quote: quote || {}, historyRows:bars.length, weekHigh:pick(quote,["fifty_two_week_high","week_52_high","high52","high_52_week"]) ?? range?.high ?? null, weekLow:pick(quote,["fifty_two_week_low","week_52_low","low52","low_52_week"]) ?? range?.low ?? null, weekCalculated:!!range, indicators:{ rsi:calcRSI(closes,14), ema20:calcEMA(closes,20), ema50:calcEMA(closes,50), macd:macd?.value ?? null, atr:calcATR(bars,14), adx:calcADX(bars,14), supertrend:st?.value ?? null } };
+}
 
 async function trackUsage(message, command, args, env) {
   if (!env.DB || !message.from?.id) return;
