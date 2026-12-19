@@ -1,7 +1,7 @@
 const API = "https://samirwagle.github.io/Nepse-All-Scraper/docs/api";
 const YONEPSE = "https://shubhamnpk.github.io/yonepse/data";
 const CACHE_TTL = 60;
-const SITE_HTML = String.raw\`<!doctype html>
+const SITE_HTML = String.raw`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07111f">
 <meta name="description" content="Syntoo NEPSE full market dashboard: stocks, sectors, fundamentals, technical indicators, IPO and dividends.">
@@ -86,7 +86,7 @@ const prof=d.profile||{};detailGrid("profileDetails",Object.entries(prof).filter
 showStockTab("overview");}catch(e){$("stockName").textContent="Could not load complete stock details: "+e.message;$("stockFootnote").textContent="Please try again later; some public datasets may be temporarily unavailable.";}}
 async function loadDashboard(){try{const r=await fetch("/api/dashboard");if(!r.ok)throw Error("Dashboard API "+r.status);dash=await r.json();allStocks=arr(dash.nepse_data);sectorMap=dash.other_sector_codes||{};renderIndices();renderSummary();renderAll();renderSectors();renderCorporate();$("marketUpdated").textContent="Dataset timestamp: "+(dash.generated_at||"Unavailable");}catch(e){$("status").textContent="Data source unavailable";$("marketRows").innerHTML='<tr><td colspan="8" class="empty">Unable to load public market feed. Try refreshing later.</td></tr>';}}
 $("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(b)showTab(b.dataset.tab);});$("searchForm").addEventListener("submit",e=>{e.preventDefault();loadStock($("symbolInput").value.trim().toUpperCase());});$("closeStock").addEventListener("click",()=>$("stockPanel").style.display="none");$("stockTabs").addEventListener("click",e=>{const b=e.target.closest("button[data-stab]");if(b)showStockTab(b.dataset.stab);});$("stockFilter").addEventListener("input",renderStockTable);$("sectorFilter").addEventListener("change",renderStockTable);loadDashboard();loadNotices();setInterval(loadDashboard,60000);
-</script></body></html>\`
+</script></body></html>`;
 
 export default {
   async fetch(request, env, ctx) {
