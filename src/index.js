@@ -91,6 +91,7 @@ $("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "Content-Type, Accept", "access-control-max-age": "86400" } });
     if (url.pathname === "/health") return json({ ok: true, app: "Syntoo NEPSE Bot", time: new Date().toISOString() });
     if (url.pathname === "/" || url.pathname === "/index.html") return new Response(SITE_HTML, { headers: { "content-type": "text/html; charset=UTF-8", "cache-control": "public, max-age=300" } });
     if (url.pathname === "/api/market" || url.pathname === "/api/dashboard") {
@@ -518,4 +519,4 @@ function pick(obj,keys){if(!obj)return null;for(const k of keys){const v=obj[k];
 function num(v){if(v===null||v===undefined||v==="")return null;const n=Number(String(v).replace(/,/g,"").replace(/%/g,""));return Number.isFinite(n)?n:null;}
 function fmt(v,suffix=""){const n=typeof v==="number"?v:num(v);return n===null?"Unavailable":n.toLocaleString("en-US",{maximumFractionDigits:2})+suffix;}
 function safeError(err){return String(err?.message||"unknown error").slice(0,140);}
-function json(data){return new Response(JSON.stringify(data),{headers:{"content-type":"application/json;charset=UTF-8"}});}
+function json(data){return new Response(JSON.stringify(data),{headers:{"content-type":"application/json;charset=UTF-8","access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"Content-Type, Accept","access-control-max-age":"86400"}});}
